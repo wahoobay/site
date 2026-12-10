@@ -60,6 +60,17 @@ test('the reef-logbook mockup is a staging-only page', () => {
   assert.ok(pages.includes(join(root, 'reef-logbook/index.html')), pages.join(', '));
 });
 
+// The Reef Logbook teacher pilot demo (Dan, 2026-12-09): the real app and its API code running in the page, folded
+// into one file. Its panes are the same page loaded again with ?pane, so it needs no other file.
+test('the Reef Logbook teacher pilot demo is a staging-only page, one file whose panes are itself', () => {
+  const page = join(root, 'reef-logbook-pilot/index.html');
+  assert.ok(pages.includes(page), pages.join(', '));
+  assert.deepEqual(readdirSync(join(root, 'reef-logbook-pilot')), ['index.html'], 'one file');
+  const html = readFileSync(page, 'utf8');
+  assert.match(html, /<title>Reef Logbook · teacher pilot demo<\/title>/);
+  assert.match(html, /new URL\('\.\/', location\.href\)\.pathname \+ '\?pane'/, 'panes load this same page');
+});
+
 test('each staging-only page sits in a top-level folder with a plain name, the only kind staging serves without the password', () => {
   const entries = existsSync(root) ? readdirSync(root, { withFileTypes: true }).filter((e) => !e.name.startsWith('.')) : [];
   for (const e of entries) {
