@@ -202,6 +202,22 @@ button:focus-visible { outline: 3px solid var(--sun); outline-offset: 2px; }
 #boot li::before { content: '○  '; } #boot li.done { color: #fff; } #boot li.done::before { content: '●  '; color: var(--teal); }
 #boot .err { color: var(--coral); }
 #boot.gone { opacity: 0; pointer-events: none; }
+/* Between steps: the demo waits here; replay the step just shown, or go on */
+#pause { position: absolute; inset: 0; z-index: 12; display: flex; align-items: center; justify-content: center; background: rgba(6,18,30,.55); opacity: 0; pointer-events: none; transition: opacity .35s; }
+#pause.on { opacity: 1; pointer-events: auto; }
+#pause .card { width: 640px; background: #0E2436; border: 2px solid var(--line); border-radius: 24px; padding: 30px 32px 28px; box-shadow: 0 20px 50px rgba(0,0,0,.5); transform: translateY(12px); transition: transform .35s; }
+#pause.on .card { transform: none; }
+#pause .k { font-size: 13px; font-weight: 800; letter-spacing: 1.6px; text-transform: uppercase; color: var(--teal); }
+#pause h3 { font-family: Lilita; font-weight: 400; font-size: 38px; line-height: 1.1; color: #fff; margin: 10px 0 8px; }
+#pause .nx { font-size: 18px; font-weight: 700; color: var(--mist); margin: 0; }
+#pause .nx b { color: #fff; }
+#pause .btns { display: flex; gap: 14px; margin-top: 24px; }
+#pause button { flex: 1; display: inline-flex; align-items: center; justify-content: center; gap: 10px; padding: 16px 18px; border-radius: 999px; font-weight: 800; font-size: 19px; transition: transform .12s; }
+#pause button svg { width: 20px; height: 20px; fill: currentColor; flex: none; }
+#pause button:active { transform: translateY(2px); }
+#replay { color: #fff; border: 2px solid var(--line) !important; }
+#replay:hover { border-color: var(--mist) !important; }
+#cont { color: #08141F; background: var(--sun) !important; }
 /* Play: grey until everything above has loaded; the demo waits for it */
 #play { margin-top: 34px; display: inline-flex; align-items: center; gap: 14px; padding: 18px 40px 18px 32px; border: 0; border-radius: 999px; font: inherit; font-weight: 800; font-size: 26px; color: #08141F; background: var(--sun); cursor: pointer; box-shadow: 0 10px 28px rgba(0,0,0,.35); transition: background .3s, color .3s, box-shadow .3s, transform .12s; }
 #play svg { width: 26px; height: 26px; fill: currentColor; }
@@ -251,6 +267,12 @@ button:focus-visible { outline: 3px solid var(--sun); outline-offset: 2px; }
   <div id="kidtag"></div>
   <div id="results" aria-live="polite"></div>
   <div id="beat" aria-live="polite"></div>
+  <div id="pause" role="dialog" aria-modal="false" aria-labelledby="pauseh"><div class="card">
+    <p class="k" id="pausek"></p><h3 id="pauseh"></h3><p class="nx" id="pausenx"></p>
+    <div class="btns">
+      <button id="replay"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5V2L7 6.5 12 11V7.5a5.5 5.5 0 1 1-5.5 5.5H4a8 8 0 1 0 8-8z"/></svg>Replay previous step</button>
+      <button id="cont"><span id="contl">Continue to next step</span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 4.5v15a1 1 0 0 0 1.5.86l12.5-7.5a1 1 0 0 0 0-1.72L8.5 3.64A1 1 0 0 0 7 4.5z"/></svg></button>
+    </div></div></div>
   <div id="veil">Setting up this step…</div>
 
   <div id="side"><h2>THE PILOT, STEP BY STEP <span id="clock"></span></h2><div id="steps"></div></div>
@@ -259,7 +281,7 @@ button:focus-visible { outline: 3px solid var(--sun); outline-offset: 2px; }
   <div id="tap"></div>
   <div id="boot"><div class="k">Reef Logbook · teacher pilot</div><h1>Before the trip, in your classroom</h1>
     <p>Getting a private copy of Reef Logbook ready in this page.</p>
-    <ol><li id="b1">Starting up</li><li id="b2">Loading Reef Logbook</li><li id="b3">Setting up a demo class of 17</li><li id="b4">Opening your page and a student’s phone</li></ol>
+    <ol><li id="b1">Starting up</li><li id="b2">Loading Reef Logbook</li><li id="b3">Setting up a demo class of 17 students</li><li id="b4">Opening your page and a student’s phone</li></ol>
     <button id="play" disabled aria-label="Play the demo"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 4.5v15a1 1 0 0 0 1.5.86l12.5-7.5a1 1 0 0 0 0-1.72L8.5 3.64A1 1 0 0 0 7 4.5z"/></svg>Play</button>
   </div>
 </div>
@@ -359,9 +381,11 @@ function api(method, path, body, session) {
 const FR = { teacher: $('f-teacher') };
 let phoneRole = null;
 function frameOf(role) { return role === 'teacher' ? FR.teacher : $('f-kid'); }
+const leaving = new WeakSet(); // pages a pane is navigating away from: never read or tap them
 function loadPane(role, path) {
   if (path) paths[role] = path;
   const f = frameOf(role);
+  try { if (f.contentDocument) leaving.add(f.contentDocument); } catch (e) { /* not loaded */ }
   if (role !== 'teacher') { phoneRole = role; }
   f.setAttribute('data-role', role); f.src = new URL('./', location.href).pathname + '?pane';
 }
@@ -382,7 +406,7 @@ const alive = (g) => { if (g !== gen) throw new Stop(); };
 const sleep = (ms, g) => new Promise((res, rej) => setTimeout(() => (g !== gen ? rej(new Stop()) : res()), ms));
 const NORMAL = { move: 420, pause: 620, type: 70, read: 1 };
 const FAST = { move: 0, pause: 25, type: 0, read: 0 };
-function docOf(role) { try { return frameOf(role).contentDocument; } catch (e) { return null; } }
+function docOf(role) { try { const d = frameOf(role).contentDocument; return d && !leaving.has(d) ? d : null; } catch (e) { return null; } }
 function shown(el) {
   const r = el.getBoundingClientRect(), w = el.ownerDocument.defaultView;
   if (r.width < 2 || r.height < 2 || r.right < 2 || r.left > w.innerWidth - 2) return false; // below the fold is fine: tap() scrolls to it
@@ -835,8 +859,30 @@ function light(n) {
   for (let i = 0; i < STEPS.length; i++) { $('st' + i).classList.toggle('now', i === n); $('st' + i).classList.toggle('done', i < n); }
   $('prev').disabled = n <= 0; $('next').disabled = n >= STEPS.length - 1;
 }
+// Between steps the demo waits (not while recording, or with ?autoplay for checks).
+const PAUSE = !REC && !/[?&]autoplay\b/.test(location.search);
+let pausedAt = -1;
+function showPause(n) {
+  const last = n === STEPS.length - 1;
+  pausedAt = n; hideBeat();
+  $('pausek').textContent = `Step ${n + 1} of ${STEPS.length} done`;
+  $('pauseh').textContent = STEPS[n].t;
+  $('pausenx').innerHTML = last ? 'That’s the whole pilot.' : `Next: <b>${esc(STEPS[n + 1].t)}</b>`;
+  $('contl').textContent = last ? 'Start again from step 1' : 'Continue to next step';
+  $('pause').classList.add('on');
+}
+function hidePause() { $('pause').classList.remove('on'); pausedAt = -1; }
+function advance(n) {
+  const st = STEPS[n];
+  if (n >= STEPS.length - 1) return go(0, true);
+  if (st.two && !REC && SNAPS && SNAPS[n + 1]) go(n + 1, true, true); else go(n + 1, false);
+}
+$('replay').addEventListener('click', () => { const n = pausedAt; if (n >= 0) { hidePause(); go(n, true); } });
+$('cont').addEventListener('click', () => { const n = pausedAt; if (n >= 0) { hidePause(); advance(n); } });
+
 async function go(n, fromJump, handoff) {
   n = Math.max(0, Math.min(STEPS.length - 1, n));
+  hidePause();
   const g = ++gen; cur = n; light(n);
   $('results').classList.remove('on'); $('kidlabel').style.opacity = 1; $('kidtag').style.opacity = 1; hideBeat();
   if (fromJump) {
@@ -863,8 +909,12 @@ async function go(n, fromJump, handoff) {
     return;
   }
   if (g !== gen) return;
-  if (n < STEPS.length - 1) { if (st.two && !REC && SNAPS && SNAPS[n + 1]) go(n + 1, true, true); else go(n + 1, false); }
-  else { $('next').disabled = true; if (REC) { window.__snaps = { list: recorded, mid: recordedMid }; window.__recDone = true; } else say('teacher', 'That’s the pilot. Pick any step to see it again.'); }
+  if (n === STEPS.length - 1) {
+    $('next').disabled = true;
+    if (REC) { window.__snaps = { list: recorded, mid: recordedMid }; window.__recDone = true; return; }
+    say('teacher', 'That’s the pilot. Pick any step to see it again.');
+  }
+  if (PAUSE) showPause(n); else if (n < STEPS.length - 1) advance(n);
 }
 $('next').addEventListener('click', () => go(cur + 1, true));
 $('prev').addEventListener('click', () => go(cur - 1, true));
