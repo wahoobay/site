@@ -6,9 +6,11 @@
 //
 // /get-involved/support/thank-you/ is where Zeffy sends donors after a gift. Katie gives Zeffy the old site's
 // https://wahoobay.net/pages/thank-you; after the cutover that address redirects here (redirects.json).
+// /about/reef-logbook-privacy/ is the Reef Logbook app's privacy policy, linked from its Google Play listing by the old
+// site's https://wahoobay.net/pages/reef-logbook-privacy, which redirects here the same way.
 
 /** The unlisted pages' addresses, each with its trailing slash. */
-export const UNLISTED = Object.freeze(['/get-involved/support/thank-you/']);
+export const UNLISTED = Object.freeze(['/get-involved/support/thank-you/', '/about/reef-logbook-privacy/']);
 
 /** `path` with one trailing slash. @param {string} path */
 const slashed = (path) => (path.endsWith('/') ? path : `${path}/`);

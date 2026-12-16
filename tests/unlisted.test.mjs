@@ -1,6 +1,6 @@
 // Unlisted pages (src/lib/unlisted.mjs): built and reachable at their address, but in no "In this section" list, not
-// in the sitemap, and noindex. The one today is the thank-you page Zeffy sends donors to after a gift. The dist:
-// tests read the built site (run `npm run build` first).
+// in the sitemap, and noindex. They are the thank-you page Zeffy sends donors to after a gift, and the Reef Logbook
+// app's privacy policy (tests/reef-logbook-privacy.test.mjs). The dist: tests read the built site (run `npm run build` first).
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { existsSync, readFileSync } from 'node:fs';
